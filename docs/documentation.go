@@ -34,7 +34,7 @@ type EnvVarInfo struct {
 func collectEnvVars(cmd *cobra.Command, envVars map[string]EnvVarInfo) {
 	config.TraverseCommands(cmd, []string{}, func(cmd *cobra.Command, path []string) map[string]any {
 		visitor := func(f *pflag.Flag) {
-			if f.Name != "config" && f.Name != "help" {
+			if config.IsConfigurable(f) {
 				varName := "IMMICH_GO_"
 				if len(path) > 0 {
 					varName += strings.ToUpper(strings.ReplaceAll(strings.Join(path, "_"), "-", "_")) + "_"

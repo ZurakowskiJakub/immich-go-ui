@@ -14,6 +14,7 @@
 - **Large Collections**: Successfully handles 100,000+ photos
 - **Smart Management**: Duplicate detection, burst photo stacking, RAW+JPEG handling
 - **Cross-Platform**: Available for Windows, macOS, Linux, and FreeBSD
+- **Web Interface**: `immich-go --ui` opens a local page to set up a run and follow it live. [See below](#%EF%B8%8F-web-interface)
 
 ## 🚀 Quick Start
 
@@ -37,6 +38,47 @@ immich-go archive from-immich --from-server=http://your-ip:2283 --from-api-key=y
 - API key with appropriate permissions ([see full list](docs/installation.md#api-permissions))
 
 > ⚠️ **Breaking Change (v0.32.0)**: The `ReplaceAsset` API method has been removed. The `asset.replace` permission is no longer needed. If your API key includes it, it will be ignored by the server. Use `asset.copy` instead for asset duplication needs.
+
+## 🖥️ Web Interface
+
+Prefer not to assemble command lines? Start the web interface:
+
+```bash
+immich-go --ui
+```
+
+It opens `http://127.0.0.1:4783/` in your browser. Nothing else to install: the page is built into the `immich-go` binary.
+
+![Upload in progress in the immich-go web interface](docs/ui/ui-progress.png)
+
+**Set up.** Pick what to do (upload, archive or stack) and where the photos come from. Then choose a folder and which files in it to read: a pattern such as `takeout-*.zip` (the default for Google Photos) picks up every part of a split takeout at once, and you can type your own (`*.zip`, `google*`) or leave it empty for the whole folder. The list under it shows every file the pattern matches, using the same rules as `immich-go`, so you see what will be read before you start. Enter the server address and API key, then use **Test connection** to check both before you start. The most used options are on the page; **All options** lists every flag `immich-go` accepts, with its description and default, and a search box. **Show command** displays the exact command line the page will run, so you can copy it into a script later.
+
+![Set-up page: a takeout folder with the takeout-*.zip pattern and the three zips it picks up](docs/ui/ui-setup.png)
+
+**Progress.** While a run is going you see:
+- the stage it has reached (connect, read server, scan files, upload, tidy up), the count of handled files, speed and time left;
+- a contact sheet with one square per file, coloured by outcome (uploaded, already on the server, skipped, error). Click a colour to filter the activity list;
+- the activity list, file by file (uploaded, added to album, tagged, stacked...), the errors with their reasons, and a Details tab with the run's settings, the command, the final report and the console output;
+- a **Stop** button.
+
+**History** keeps your last 50 runs. You can reopen any of them or download its log.
+
+### Options
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--ui` | | Open the web interface |
+| `--ui-port` | `4783` | Port to listen on |
+| `--ui-no-browser` | | Print the address instead of opening a browser (useful over SSH: forward the port, then open the address on your machine) |
+
+### How it works
+
+- `immich-go --ui` starts a small web server on `127.0.0.1` only. Every launch creates a new random token, which the page must send with each request. Other websites open in your browser can't drive it, and other machines can't reach it.
+- The page's form is built from `immich-go`'s own command definitions: every command, source and flag, with its description, type and default. When `immich-go` gains a flag, the page shows it.
+- **Start** runs this same `immich-go` executable with the command and flags you chose, plus `--no-ui --log-type=JSON --log-file=<file>`. The run is exactly what you would get on the command line.
+- The server reads the JSON log as it is written: files found, uploaded, skipped, in error, albums and tags created... It also reads the progress line `immich-go` prints. It sends the updates to the page with Server-Sent Events about four times a second.
+- Run logs and history are kept in `~/.immich-go-ui/` (`logs/` and `history.json`). API keys are hidden in the displayed command, and the page remembers keys only if you tick **Remember API keys in this browser**.
+- The interface code lives in [`app/ui`](app/ui): the Go server, and the page itself (`app/ui/web`, plain HTML, CSS and JavaScript, embedded with `go:embed`).
 
 ## 🙈 Skip System Files
 

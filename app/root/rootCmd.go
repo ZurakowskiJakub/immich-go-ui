@@ -8,8 +8,10 @@ import (
 	"github.com/simulot/immich-go/app"
 	"github.com/simulot/immich-go/app/archive"
 	"github.com/simulot/immich-go/app/stack"
+	"github.com/simulot/immich-go/app/ui"
 	"github.com/simulot/immich-go/app/upload"
 	"github.com/simulot/immich-go/app/version"
+	"github.com/simulot/immich-go/internal/config"
 	"github.com/spf13/cobra"
 )
 
@@ -44,8 +46,38 @@ func RootImmichGoCommand(ctx context.Context) (*cobra.Command, *app.Application)
 		stack.NewStackCommand(ctx, a),     // Stack command for managing stacks
 	)
 
+	// --ui opens the web interface instead of running a command
+	var uiOpts struct {
+		enabled   bool
+		port      int
+		noBrowser bool
+	}
+	cmd.Flags().BoolVar(&uiOpts.enabled, "ui", false, "Open the immich-go web interface in your browser")
+	cmd.Flags().IntVar(&uiOpts.port, "ui-port", 4783, "Port for the web interface (with --ui); it listens on 127.0.0.1 only")
+	cmd.Flags().BoolVar(&uiOpts.noBrowser, "ui-no-browser", false, "With --ui, print the address instead of opening a browser")
+	config.MarkNotConfigurable(cmd.Flags(), "ui", "ui-port", "ui-no-browser")
+	cmd.RunE = func(c *cobra.Command, args []string) error { //nolint:contextcheck // the context comes from c.Context()
+		if !uiOpts.enabled {
+			return c.Help()
+		}
+		// a busy port is not a usage mistake, and main prints the error itself
+		c.SilenceUsage, c.SilenceErrors = true, true
+
+		return ui.Serve(c.Context(), cmd, ui.Options{
+			Addr:      fmt.Sprintf("127.0.0.1:%d", uiOpts.port),
+			NoBrowser: uiOpts.noBrowser,
+			Out:       c.OutOrStdout(),
+		})
+	}
+
 	// PersistentPreRunE is executed before any command runs, used for initialization
-	cmd.PersistentPreRunE = func(cmd *cobra.Command, args []string) error { //nolint:contextcheck
+	cmd.PersistentPreRunE = func(c *cobra.Command, args []string) error { //nolint:contextcheck
+		// the root command itself only shows the help or starts the UI:
+		// no configuration file and no log for that
+		if c == cmd {
+			return nil
+		}
+		cmd := c
 		// Initialize configuration from the specified config file
 		err := a.Config.Init(a.CfgFile)
 		if err != nil {

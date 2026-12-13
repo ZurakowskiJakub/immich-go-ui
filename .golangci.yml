@@ -58,6 +58,11 @@ linters:
       - path: '_test\.go$'
         linters:
           - goconst
+      # the web UI's Go side repeats JSON keys, widget and status names shared
+      # with its JavaScript; constants would not make them clearer
+      - path: 'app/ui/'
+        linters:
+          - goconst
 issues:
   max-issues-per-linter: 100
   max-same-issues: 100
